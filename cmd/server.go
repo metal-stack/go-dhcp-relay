@@ -37,6 +37,12 @@ var (
 		Usage:   "packets whose hop count exceeds this value will be dropped",
 		EnvVars: []string{"MAXIMUM_HOP_COUNT"},
 	}
+	vrfFlag = &cli.StringFlag{
+		Name:    "vrf",
+		Value:   "",
+		Usage:   "vrf of the listening interface and the dhcp servers, the default vrf if empty",
+		EnvVars: []string{"VRF"},
+	}
 )
 
 func rootCmd(cCtx *cli.Context) error {
@@ -55,6 +61,7 @@ func rootCmd(cCtx *cli.Context) error {
 		Interface:       iface,
 		DHCPServers:     servers,
 		MaximumHopCount: uint8(count),
+		VRF:             cCtx.String(vrfFlag.Name),
 	}
 	if err := config.Validate(); err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
@@ -101,6 +108,7 @@ func main() {
 			interfaceFlag,
 			dhcpServersFlag,
 			maximumHopCountFlag,
+			vrfFlag,
 		},
 	}
 

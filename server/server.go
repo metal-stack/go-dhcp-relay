@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"syscall"
 
 	"github.com/insomniacslk/dhcp/dhcpv4"
 	"github.com/metal-stack/go-dhcp-relay/config"
@@ -18,7 +19,22 @@ type Server struct {
 }
 
 func NewServer(log *slog.Logger, config *config.Config) (*Server, error) {
-	conn, err := net.ListenPacket("udp4", fmt.Sprintf("%s:%d", net.IPv4zero, dhcpv4.ServerPort))
+	var lc net.ListenConfig
+	if config.VRF != "" {
+		// bound to the vrf the socket receives on all interfaces of the vrf and the requests are routed to the servers with the routing table of the vrf
+		lc.Control = func(network, address string, c syscall.RawConn) error {
+			var bindErr error
+			err := c.Control(func(fd uintptr) {
+				bindErr = syscall.BindToDevice(int(fd), config.VRF)
+			})
+			if err != nil {
+				return err
+			}
+			return bindErr
+		}
+	}
+
+	conn, err := lc.ListenPacket(context.Background(), "udp4", fmt.Sprintf("%s:%d", net.IPv4zero, dhcpv4.ServerPort))
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +53,7 @@ func NewServer(log *slog.Logger, config *config.Config) (*Server, error) {
 }
 
 func (s *Server) Serve(ctx context.Context) {
-	s.log.Info("starting dhcp relay", "listening interface", s.config.Interface, "dhcp helpers", s.config.DHCPServers)
+	s.log.Info("starting dhcp relay", "listening interface", s.config.Interface, "dhcp helpers", s.config.DHCPServers, "vrf", s.config.VRF)
 
 	defer func() {
 		err := s.conn.Close()

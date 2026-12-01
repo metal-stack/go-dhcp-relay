@@ -13,11 +13,19 @@ type Config struct {
 	Interface       string   `yaml:"interface"`
 	DHCPServers     []string `yaml:"dhcp-servers"`
 	MaximumHopCount uint8    `yaml:"maximum-hop-count"`
+	// VRF the listening interface and the dhcp servers are in, the default vrf if empty
+	VRF string `yaml:"vrf"`
 }
 
 func (c *Config) Validate() error {
 	if c.MaximumHopCount < 1 || c.MaximumHopCount > 16 {
 		return fmt.Errorf("maximum hop count must be in range [1,16]")
+	}
+
+	if c.VRF != "" {
+		if _, err := net.InterfaceByName(c.VRF); err != nil {
+			return fmt.Errorf("failed to retrieve information for vrf %s:%w", c.VRF, err)
+		}
 	}
 
 	iface, err := net.InterfaceByName(c.Interface)
